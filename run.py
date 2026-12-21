@@ -8,7 +8,7 @@ import re
 import sys
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import feedparser
@@ -16,7 +16,7 @@ import feedparser
 ROOT = Path(__file__).parent
 DATA = ROOT / "data" / "items.json"
 SITE = ROOT / "site"
-MAX_ITEMS = 300
+RETENTION_DAYS = int(os.environ.get("RETENTION_DAYS", "28"))
 MAX_TRIES = int(os.environ.get("MAX_TRIES", "60"))
 SEEN = ROOT / "data" / "seen.json"
 MAX_NEW_PER_RUN = int(os.environ.get("MAX_NEW_PER_RUN", "15"))
@@ -180,7 +180,8 @@ def main():
                 "date": datetime.now(timezone.utc).isoformat(),
             })
             time.sleep(4)  # halda sig innan gjaldfrjálsra takmarkana
-    items = (new + items)[:MAX_ITEMS]
+    cutoff = datetime.now(timezone.utc) - timedelta(days=RETENTION_DAYS)
+    items = [i for i in new + items if datetime.fromisoformat(i["date"]) >= cutoff]
     SEEN.write_text(json.dumps(sorted(seen)[-3000:]))
     DATA.parent.mkdir(exist_ok=True)
     DATA.write_text(json.dumps(items, ensure_ascii=False, indent=1))
