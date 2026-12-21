@@ -162,7 +162,7 @@ article{{margin:0 0 1.8rem}} h2{{font-size:1.25rem;margin:0 0 .3rem}}
 a{{color:#ff5a4d;text-decoration:none}} a:hover{{text-decoration:underline}}
 article p{{margin:.2rem 0}} article img{{width:100%;max-height:360px;object-fit:cover;border-radius:4px;margin-bottom:.5rem}} small{{color:#777}} footer{{color:#666;font-size:.8rem;border-top:1px solid #333;padding:1rem 0}}
 </style></head><body>
-<header><h1>celeb.is</h1><p>Furðufréttir heimsins, endursagðar af vél með engar tilfinningar.</p></header>
+<header><h1>celeb.is</h1><p>Furðufréttir heimsins, endursagðar á íslensku og af hreinskilni.</p></header>
 <main>{cards}</main>
 <footer>Endursögn af fréttum heimsins. Hver frétt vísar í heimild sína. Uppfært {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M')} UTC.</footer>
 </body></html>"""
