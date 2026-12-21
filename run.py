@@ -31,6 +31,7 @@ SOURCES = [
     ("New York Post", "https://nypost.com/news/feed/"),
     ("Newsweek", "https://www.newsweek.com/rss"),
     ("The Guardian", "https://www.theguardian.com/world/rss"),
+    ("The Guardian Politics", "https://www.theguardian.com/politics/rss"),
     ("Vísir", "https://www.visir.is/rss/allt"),
     ("RÚV", "https://www.ruv.is/rss/frettir"),
     ("mbl.is", "https://www.mbl.is/feeds/fp/"),
@@ -55,8 +56,9 @@ Reglur:
 - Notaðu AÐEINS staðreyndir sem koma fram í textanum. Bættu engu við og skáldaðu ekkert.
 - Kaldhæðnin er í tóninum, ekki í staðreyndunum. Skrifaðu mjög kaldhæðið: þurr háðsleg útúrdúr, ýkt hógværð, og athugasemdir eins og þreyttur ritstjóri sem hefur séð allt.
 - Ekkert níð um einstaklinga, engin niðurlæging á þolendum, ekkert grafískt ofbeldi.
-- Ef fréttin er hvorki furðuleg, absúrd, fyndin né óvænt (t.d. hefðbundin stjórnmál eða efnahagsfréttir): skilaðu {{"skip": true}}.
-- Íslenskar fréttir: skilaðu {{"skip": true}} nema fréttin sé létt, skemmtileg eða skrýtin (dýr, veður, menning, tækni, skemmtanalíf, mannlegt og meinlaust). Slepptu öllu um glæpi, lögreglu, dómsmál, slys, veikindi, stjórnmálaþras eða nafngreindar einkapersónur.
+- Ef fréttin er hvorki furðuleg, absúrd, fyndin né óvænt (t.d. hefðbundnar efnahagsfréttir eða venjuleg stefnumál): skilaðu {{"skip": true}}.
+- Íslenskar fréttir: skilaðu {{"skip": true}} nema fréttin sé létt, skemmtileg eða skrýtin (dýr, veður, menning, tækni, skemmtanalíf, mannlegt og meinlaust). Slepptu öllu um glæpi, lögreglu, dómsmál, slys, veikindi, nafngreindar einkapersónur. Stjórnmálamenn eru undantekning, sjá næstu reglu.
+- Stjórnmálamenn og opinberar persónur: ef frétt snýst um vitleysu, klúður, mismæli, furðuleg ummæli, þversagnir eða sjálfsmörk stjórnmálamanns í fjölmiðlum, MÁ gera grín að því af fullum krafti, en bara að opinberri hegðun og orðum sem koma fram í textanum. Aldrei að útliti, heilsu, fjölskyldu eða einkalífi, og engin skáldskapur. Venjuleg pólitísk frétt án klúðurs: skilaðu {{"skip": true}}.
 - Ef fréttin fjallar um dauðsfall, kynferðisofbeldi, börn í hættu eða alvarlegt ofbeldi: skilaðu {{"skip": true}}.
 - Titill: hámark 90 stafir. Texti: 4-6 setningar, í lengri og lifandi stíl.
 
