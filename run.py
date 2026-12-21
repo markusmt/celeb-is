@@ -72,6 +72,20 @@ def clean(text: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
 
+def entry_image(e):
+    for key in ("media_content", "media_thumbnail"):
+        for m in e.get(key, []) or []:
+            u = m.get("url", "")
+            if u.startswith("https://") and m.get("type", "image/").startswith("image"):
+                return u
+    for en in e.get("enclosures", []) or []:
+        if en.get("type", "").startswith("image") and en.get("href", "").startswith("https://"):
+            return en["href"]
+    raw = e.get("summary", "") + " ".join(c.get("value", "") for c in e.get("content", []) or [])
+    m = re.search(r'<img[^>]+src=["\'](https://[^"\']+)', raw)
+    return m.group(1) if m else ""
+
+
 def fetch_source(name, url):
     try:
         req = urllib.request.Request(url, headers={"User-Agent": UA})
@@ -89,6 +103,7 @@ def fetch_source(name, url):
                 "url": link,
                 "orig_title": clean(e.get("title", "")),
                 "summary": clean(e.get("summary", ""))[:1200],
+                "image": entry_image(e),
             }
 
 
@@ -119,10 +134,16 @@ def item_id(url: str) -> str:
     return hashlib.sha1(url.encode()).hexdigest()[:12]
 
 
+def img(i):
+    if not i.get("image"):
+        return ""
+    return f'<img src="{html.escape(i["image"])}" alt="" loading="lazy" referrerpolicy="no-referrer">\n'
+
+
 def render(items):
     cards = "\n".join(
         f"""<article>
-<h2><a href="{html.escape(i['url'])}" rel="noopener nofollow" target="_blank">{html.escape(i['title'])}</a></h2>
+{img(i)}<h2><a href="{html.escape(i['url'])}" rel="noopener nofollow" target="_blank">{html.escape(i['title'])}</a></h2>
 <p>{html.escape(i['text'])}</p>
 <small>{html.escape(i['date'][:10])} · Heimild: {html.escape(i['source'])} · <a href="{html.escape(i['url'])}" rel="noopener nofollow" target="_blank">frumfrétt</a></small>
 </article>"""
@@ -139,7 +160,7 @@ header{{border-bottom:2px solid #c00;margin-bottom:1.5rem}}
 h1{{font:bold 2rem monospace;margin:.5rem 0 0;color:#fff}} header p{{margin:.2rem 0 1rem;color:#888}}
 article{{margin:0 0 1.8rem}} h2{{font-size:1.25rem;margin:0 0 .3rem}}
 a{{color:#ff5a4d;text-decoration:none}} a:hover{{text-decoration:underline}}
-article p{{margin:.2rem 0}} small{{color:#777}} footer{{color:#666;font-size:.8rem;border-top:1px solid #333;padding:1rem 0}}
+article p{{margin:.2rem 0}} article img{{width:100%;max-height:360px;object-fit:cover;border-radius:4px;margin-bottom:.5rem}} small{{color:#777}} footer{{color:#666;font-size:.8rem;border-top:1px solid #333;padding:1rem 0}}
 </style></head><body>
 <header><h1>celeb.is</h1><p>Furðufréttir heimsins, endursagðar af vél með engar tilfinningar.</p></header>
 <main>{cards}</main>
@@ -176,7 +197,7 @@ def main():
                 continue
             new.append({
                 "id": cid, "url": c["url"], "source": c["source"],
-                "title": out["title"].strip(), "text": out["text"].strip(),
+                "image": c.get("image", ""), "title": out["title"].strip(), "text": out["text"].strip(),
                 "date": datetime.now(timezone.utc).isoformat(),
             })
             time.sleep(4)  # halda sig innan gjaldfrjálsra takmarkana
