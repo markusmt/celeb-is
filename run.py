@@ -143,7 +143,7 @@ article p{{margin:.2rem 0}} small{{color:#777}} footer{{color:#666;font-size:.8r
 </style></head><body>
 <header><h1>celeb.is</h1><p>Furðufréttir heimsins, endursagðar af vél með engar tilfinningar.</p></header>
 <main>{cards}</main>
-<footer>Efni er sjálfvirkt endursagt með gervigreind úr opinberum fréttaveitum og getur innihaldið villur. Sjá alltaf frumheimild. Uppfært {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M')} UTC.</footer>
+<footer>Endursögn af fréttum heimsins. Hver frétt vísar í heimild sína. Uppfært {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M')} UTC.</footer>
 </body></html>"""
     SITE.mkdir(exist_ok=True)
     (SITE / "index.html").write_text(page, encoding="utf-8")
