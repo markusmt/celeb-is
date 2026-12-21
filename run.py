@@ -20,7 +20,7 @@ MAX_ITEMS = 300
 MAX_TRIES = int(os.environ.get("MAX_TRIES", "60"))
 SEEN = ROOT / "data" / "seen.json"
 MAX_NEW_PER_RUN = int(os.environ.get("MAX_NEW_PER_RUN", "15"))
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash-lite")
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
 API_KEY = os.environ.get("GEMINI_API_KEY", "")
 UA = "Mozilla/5.0 (compatible; celeb.is-bot/1.0)"
 
