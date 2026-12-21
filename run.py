@@ -20,7 +20,7 @@ RETENTION_DAYS = int(os.environ.get("RETENTION_DAYS", "28"))
 MAX_TRIES = int(os.environ.get("MAX_TRIES", "60"))
 SEEN = ROOT / "data" / "seen.json"
 MAX_NEW_PER_RUN = int(os.environ.get("MAX_NEW_PER_RUN", "15"))
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
+MODELS = [os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite"), "gemini-flash-lite-latest", "gemini-flash-latest"]
 API_KEY = os.environ.get("GEMINI_API_KEY", "")
 UA = "Mozilla/5.0 (compatible; celeb.is-bot/1.0)"
 
@@ -121,13 +121,19 @@ def gemini(prompt: str):
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8},
     }).encode()
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
-    req = urllib.request.Request(
-        url, data=body, headers={"Content-Type": "application/json", "x-goog-api-key": API_KEY}
-    )
-    with urllib.request.urlopen(req, timeout=60) as r:
-        resp = json.load(r)
-    return json.loads(resp["candidates"][0]["content"]["parts"][0]["text"])
+    last = None
+    for model in MODELS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        req = urllib.request.Request(
+            url, data=body, headers={"Content-Type": "application/json", "x-goog-api-key": API_KEY}
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                resp = json.load(r)
+            return json.loads(resp["candidates"][0]["content"]["parts"][0]["text"])
+        except Exception as e:
+            last = e
+    raise last
 
 
 def item_id(url: str) -> str:
