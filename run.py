@@ -53,12 +53,12 @@ Endursegðu fréttina hér að neðan á íslensku.
 
 Reglur:
 - Notaðu AÐEINS staðreyndir sem koma fram í textanum. Bættu engu við og skáldaðu ekkert.
-- Kaldhæðnin er í tóninum, ekki í staðreyndunum.
+- Kaldhæðnin er í tóninum, ekki í staðreyndunum. Skrifaðu mjög kaldhæðið: þurr háðsleg útúrdúr, ýkt hógværð, og athugasemdir eins og þreyttur ritstjóri sem hefur séð allt.
 - Ekkert níð um einstaklinga, engin niðurlæging á þolendum, ekkert grafískt ofbeldi.
 - Ef fréttin er hvorki furðuleg, absúrd, fyndin né óvænt (t.d. hefðbundin stjórnmál eða efnahagsfréttir): skilaðu {{"skip": true}}.
 - Íslenskar fréttir: skilaðu {{"skip": true}} nema fréttin sé létt, skemmtileg eða skrýtin (dýr, veður, menning, tækni, skemmtanalíf, mannlegt og meinlaust). Slepptu öllu um glæpi, lögreglu, dómsmál, slys, veikindi, stjórnmálaþras eða nafngreindar einkapersónur.
 - Ef fréttin fjallar um dauðsfall, kynferðisofbeldi, börn í hættu eða alvarlegt ofbeldi: skilaðu {{"skip": true}}.
-- Titill: hámark 90 stafir. Texti: 2-3 setningar.
+- Titill: hámark 90 stafir. Texti: 4-6 setningar, í lengri og lifandi stíl.
 
 Skilaðu JSON: {{"title": "...", "text": "...", "skip": false}}
 
