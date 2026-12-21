@@ -17,6 +17,8 @@ ROOT = Path(__file__).parent
 DATA = ROOT / "data" / "items.json"
 SITE = ROOT / "site"
 MAX_ITEMS = 300
+MAX_TRIES = int(os.environ.get("MAX_TRIES", "60"))
+SEEN = ROOT / "data" / "seen.json"
 MAX_NEW_PER_RUN = int(os.environ.get("MAX_NEW_PER_RUN", "15"))
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash-lite")
 API_KEY = os.environ.get("GEMINI_API_KEY", "")
@@ -29,8 +31,22 @@ SOURCES = [
     ("New York Post", "https://nypost.com/news/feed/"),
     ("Newsweek", "https://www.newsweek.com/rss"),
     ("The Guardian", "https://www.theguardian.com/world/rss"),
+    ("Vísir", "https://www.visir.is/rss/allt"),
+    ("RÚV", "https://www.ruv.is/rss/frettir"),
+    ("mbl.is", "https://www.mbl.is/feeds/fp/"),
     ("E! Online", "https://www.eonline.com/syndication/feeds/rssfeeds/topstories.xml"),
 ]
+
+# Bannlisti fyrir viðkvæm efni: hafnað áður en nokkuð fer til gervigreindar
+BLOCKED = re.compile(
+    r"(dá(inn|in|nir|ið)\b|látin|látið|andlát|bana|morð|myrt|manndráp|slys|banaslys|drukkn|sjálfsvíg|"
+    r"lögregl|handtek|fangels|ákær|dóm(ur|i|ar|ur)\b|árás|nauðg|kynferð|ofbeld|barn(a)?(ní|vernd)|"
+    r"mansal|fangabúð|mislinga|smit|sóttkv|hræ\b|sjúkdóm|felld|ísbirn|hundaæði|bólusetn|innbrot|þjófn|fíkni|eitur|hótun|kæra\b|"
+    r"leit(ar)? að|saknað|eldsvoð|bruni|slasa|sjúkrahús|krabba|covid|stríð|árásir|hryðju|"
+    r"\b(dead|dies|died|death|killed|murder|suicide|rape|abuse|shooting|stabbed|corpse|"
+    r"fatal|victim|war|terror|massacre|assault|obituary)\b)",
+    re.I,
+)
 
 PROMPT = """Þú ert ritstjóri á íslenskri vefsíðu sem birtir furðufréttir í þurrum, kaldhæðnum og svörtum húmor, í anda Tyler Durden.
 Endursegðu fréttina hér að neðan á íslensku.
@@ -40,6 +56,7 @@ Reglur:
 - Kaldhæðnin er í tóninum, ekki í staðreyndunum.
 - Ekkert níð um einstaklinga, engin niðurlæging á þolendum, ekkert grafískt ofbeldi.
 - Ef fréttin er hvorki furðuleg, absúrd, fyndin né óvænt (t.d. hefðbundin stjórnmál eða efnahagsfréttir): skilaðu {{"skip": true}}.
+- Íslenskar fréttir: skilaðu {{"skip": true}} nema fréttin sé létt, skemmtileg eða skrýtin (dýr, veður, menning, tækni, skemmtanalíf, mannlegt og meinlaust). Slepptu öllu um glæpi, lögreglu, dómsmál, slys, veikindi, stjórnmálaþras eða nafngreindar einkapersónur.
 - Ef fréttin fjallar um dauðsfall, kynferðisofbeldi, börn í hættu eða alvarlegt ofbeldi: skilaðu {{"skip": true}}.
 - Titill: hámark 90 stafir. Texti: 2-3 setningar.
 
@@ -55,24 +72,33 @@ def clean(text: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
 
+def fetch_source(name, url):
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            feed = feedparser.parse(r.read())
+    except Exception as e:
+        print(f"[viðvörun] {name}: {e}", file=sys.stderr)
+        return
+    for e in feed.entries[:25]:
+        link = e.get("link")
+        title = clean(e.get("title", ""))
+        if link and not BLOCKED.search(title + " " + clean(e.get("summary", ""))):
+            yield {
+                "source": name,
+                "url": link,
+                "orig_title": clean(e.get("title", "")),
+                "summary": clean(e.get("summary", ""))[:1200],
+            }
+
+
 def fetch_candidates():
-    for name, url in SOURCES:
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA})
-            with urllib.request.urlopen(req, timeout=20) as r:
-                feed = feedparser.parse(r.read())
-        except Exception as e:
-            print(f"[viðvörun] {name}: {e}", file=sys.stderr)
-            continue
-        for e in feed.entries[:15]:
-            link = e.get("link")
-            if link:
-                yield {
-                    "source": name,
-                    "url": link,
-                    "orig_title": clean(e.get("title", "")),
-                    "summary": clean(e.get("summary", ""))[:1200],
-                }
+    # sækja til skiptis úr öllum heimildum svo íslenskar fréttir drukkni ekki
+    queues = [list(fetch_source(n, u)) for n, u in SOURCES]
+    while any(queues):
+        for q in queues:
+            if q:
+                yield q.pop(0)
 
 
 def gemini(prompt: str):
@@ -126,18 +152,20 @@ article p{{margin:.2rem 0}} small{{color:#777}} footer{{color:#666;font-size:.8r
 
 def main():
     items = json.loads(DATA.read_text()) if DATA.exists() else []
-    seen = {i["id"] for i in items}
-    new = []
+    seen = set(json.loads(SEEN.read_text())) if SEEN.exists() else set()
+    seen |= {i["id"] for i in items}
+    new, tries = [], 0
     if not API_KEY:
         print("GEMINI_API_KEY vantar, sleppi þýðingu.", file=sys.stderr)
     else:
         for c in fetch_candidates():
-            if len(new) >= MAX_NEW_PER_RUN:
+            if len(new) >= MAX_NEW_PER_RUN or tries >= MAX_TRIES:
                 break
             cid = item_id(c["url"])
             if cid in seen:
                 continue
             seen.add(cid)
+            tries += 1
             try:
                 out = gemini(PROMPT.format(title=c["orig_title"], summary=c["summary"] or "(enginn)"))
             except Exception as e:
@@ -153,7 +181,7 @@ def main():
             })
             time.sleep(4)  # halda sig innan gjaldfrjálsra takmarkana
     items = (new + items)[:MAX_ITEMS]
-    # skráðar slóðir sem var sleppt eru ekki geymdar; þær gætu verið endurmetnar síðar, sem er í lagi
+    SEEN.write_text(json.dumps(sorted(seen)[-3000:]))
     DATA.parent.mkdir(exist_ok=True)
     DATA.write_text(json.dumps(items, ensure_ascii=False, indent=1))
     render(items)
