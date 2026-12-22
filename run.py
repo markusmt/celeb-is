@@ -218,21 +218,13 @@ def avoid_rule(avoid):
 
 
 def is_small(u: str) -> bool:
-    return "width=140" in u or "rs:fill:300" in u or "arvakur.is/frimg" in u
+    return "width=140" in u or "rs:fill:300" in u or bool(re.search(r"arvakur\.is/frimg/.*A\.jpg$", u))
 
 
 def full_image(page_url: str, current: str) -> str:
     # RSS gefur oft smámynd; Guardian birtir fulla stærð í JSON-LD á fréttasíðunni
     if "arvakur.is/frimg" in current:
-        try:
-            req = urllib.request.Request(page_url, headers={"User-Agent": "Mozilla/5.0 Chrome/120"})
-            with urllib.request.urlopen(req, timeout=20) as r:
-                h = r.read(700000).decode("utf8", "ignore")
-            m = re.search(r'og:image"[^>]*content="([^"]+)', h) or re.search(r'content="([^"]+)"[^>]*property="og:image', h)
-            return html.unescape(m.group(1)) if m else current
-        except Exception as e:
-            print(f"[viðvörun] stór mynd: {str(e)[:60]}", file=sys.stderr)
-            return current
+        return re.sub(r"A\.jpg$", ".jpg", current)
     if "width=140" not in current:
         return current
     try:
@@ -467,7 +459,7 @@ def main():
                 "date": datetime.now(timezone.utc).isoformat(),
             })
             time.sleep(4)  # halda sig innan gjaldfrjálsra takmarkana
-    for i in [x for x in items if x.get("image") and ("width=140" in x["image"] or "arvakur.is/frimg" in x["image"])][:25]:
+    for i in [x for x in items if x.get("image") and ("width=140" in x["image"] or re.search(r"arvakur\.is/frimg/.*A\.jpg$", x["image"]))][:40]:
         i["image"] = full_image(i["url"], i["image"])
         i["focus"] = ""
     if API_KEY:
