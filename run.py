@@ -177,7 +177,7 @@ def focus_point(url: str) -> str:
         return f"{x}% {y}%"
     except Exception as e:
         print(f"[viðvörun] myndgreining: {str(e)[:80]}", file=sys.stderr)
-        return DEFAULT_FOCUS
+        return ""
 
 
 def item_id(url: str) -> str:
@@ -357,10 +357,14 @@ def main():
             })
             time.sleep(4)  # halda sig innan gjaldfrjálsra takmarkana
     if API_KEY:
-        todo = [i for i in items if i.get("image") and not i.get("focus")][:25]
+        todo = [i for i in items if i.get("image") and not i.get("focus")][:20]
+        fails = 0
         for i in todo:
             i["focus"] = focus_point(i["image"])
-            time.sleep(2)
+            fails = fails + 1 if not i["focus"] else 0
+            if fails >= 3:
+                break
+            time.sleep(4)
     cutoff = datetime.now(timezone.utc) - timedelta(days=RETENTION_DAYS)
     items = [i for i in new + items if datetime.fromisoformat(i["date"]) >= cutoff]
     SEEN.write_text(json.dumps(sorted(seen)[-3000:]))
