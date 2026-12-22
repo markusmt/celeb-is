@@ -52,7 +52,7 @@ BLOCKED = re.compile(
     re.I,
 )
 
-AVOID_RULE = "- Forðastu þessi ofnotuðu orð og frasa algjörlega, finndu ferskt orðalag og breyttu byggingu setninga og upphafi/endi textans: {avoid}. Ekki enda á sömu tegund af lokasetningu og aðrar fréttir (t.d. „við getum öll...“, „við bíðum spennt“, „kannski endum við...“)."
+AVOID_RULE = "- Fjölbreytni: þessi orð og frasar eru orðin þreytt vegna endurtekninga: {avoid}. Þú mátt nota í mesta lagi eitt þeirra í fréttinni og helst ekkert; leitaðu að ferskara orðalagi, en ekki fórna húmornum eða kaldhæðninni. Ekki láta alla texta enda á sömu tegund af lokasetningu."
 
 PROOF = """Þú ert prófarkalesari og málfarsráðunautur á íslenskum vef. Hér er stutt frétt með kaldhæðnum tón. Farðu yfir hana:
 - Lagaðu málfar, beygingar og orðalag svo textinn sé eðlilegur og góð íslenska.
@@ -186,7 +186,7 @@ def focus_point(url: str) -> str:
 
 
 WORD = re.compile(r"[\wáéíóúýþæöðÁÉÍÓÚÝÞÆÖÐ]+")
-BASE_AVOID = ["við getum öll andað léttar", "svo sannarlega", "greinilega", "augljóslega", "ákveðið að", "loksins", "sannarlega", "vissulega", "heillandi", "bíðum spennt"]
+BASE_AVOID = ["við getum öll andað léttar", "við bíðum spennt"]
 
 
 COMMON = {"í stað þess að", "til þess að", "fyrir þá sem", "það er ekki", "þrátt fyrir að", "ekki síst vegna"}
@@ -204,13 +204,13 @@ def overused(items, n_recent=60):
             for g in {" ".join(t[k:k + n]) for k in range(len(t) - n + 1)}:
                 if g not in COMMON:
                     grams[g] = grams.get(g, 0) + 1
-    found = [w for w, c in words.items() if c >= 12] + [g for g, c in grams.items() if c >= 5]
+    found = [w for w, c in words.items() if c >= 15] + [g for g, c in grams.items() if c >= 6]
     found.sort(key=lambda s: -len(s))
     kept = []
     for f in found:
         if not any(f in k for k in kept):
             kept.append(f)
-    return list(dict.fromkeys(BASE_AVOID + kept))[:40]
+    return list(dict.fromkeys(BASE_AVOID + kept))[:12]
 
 
 def avoid_rule(avoid):
