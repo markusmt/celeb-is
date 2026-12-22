@@ -55,7 +55,7 @@ PROOF = """Þú ert prófarkalesari og málfarsráðunautur á íslenskum vef. H
 - Lagaðu málfar, beygingar og orðalag svo textinn sé eðlilegur og góð íslenska.
 - Hver setning þarf að meika fullkomlega sens og hafa skýra merkingu. Skrifaðu óskýrar, þvingaðar eða þýðingarlegar setningar upp á nýtt, eða fjarlægðu þær.
 - Haltu kaldhæðninni þurri og snjallri, en sleppa orðaleikjum sem ganga ekki upp á íslensku.
-- Bættu engum nýjum staðreyndum við og breyttu ekki staðreyndum.
+- Bættu engum nýjum staðreyndum við og breyttu ekki staðreyndum. Fjarlægðu öll ártöl sem standa ekki í upprunalega textanum (frumtexti: {orig}).
 - 4-6 setningar. Ef ekki er hægt að gera textann skýran og góðan: skilaðu {{"ok": false}}.
 
 Skilaðu JSON: {{"title": "...", "text": "...", "ok": true}}
@@ -68,6 +68,7 @@ PROMPT = """Þú ert ritstjóri á íslenskri vefsíðu sem birtir furðufrétti
 Endursegðu fréttina hér að neðan á íslensku.
 
 Reglur:
+- Í dag er {today}. Nefndu ALDREI ártal, dagsetningu eða tímasetningu nema hún standi orðrétt í textanum hér að neðan; ekki giska á ár. Notaðu frekar „í ár“, „nýlega“ eða slepptu því.
 - Notaðu AÐEINS staðreyndir sem koma fram í textanum. Bættu engu við og skáldaðu ekkert.
 - Kaldhæðnin er í tóninum, ekki í staðreyndunum. Skrifaðu mjög kaldhæðið: þurr háðsleg útúrdúr, ýkt hógværð, og athugasemdir eins og þreyttur ritstjóri sem hefur séð allt.
 - Ekkert níð um einstaklinga, engin niðurlæging á þolendum, ekkert grafískt ofbeldi.
@@ -328,7 +329,7 @@ def main():
             seen.add(cid)
             tries += 1
             try:
-                out = gemini(PROMPT.format(title=c["orig_title"], summary=c["summary"] or "(enginn)"))
+                out = gemini(PROMPT.format(today=datetime.now(timezone.utc).strftime("%Y-%m-%d"), title=c["orig_title"], summary=c["summary"] or "(enginn)"))
             except Exception as e:
                 print(f"[viðvörun] gemini: {e}", file=sys.stderr)
                 time.sleep(5)
@@ -336,7 +337,7 @@ def main():
             if out.get("skip") or not out.get("title") or not out.get("text"):
                 continue
             try:
-                fixed = gemini(PROOF.format(title=out["title"], text=out["text"]))
+                fixed = gemini(PROOF.format(title=out["title"], text=out["text"], orig=(c["orig_title"] + " " + c["summary"])[:600]))
             except Exception as e:
                 print(f"[viðvörun] yfirlestur: {e}", file=sys.stderr)
                 fixed = None
@@ -345,6 +346,10 @@ def main():
                     continue
                 if fixed.get("title") and fixed.get("text"):
                     out = fixed
+            src = c["orig_title"] + " " + c["summary"]
+            if set(re.findall(r"\b(?:19|20)\d\d\b", out["title"] + " " + out["text"])) - set(re.findall(r"\b(?:19|20)\d\d\b", src)):
+                print(f"[viðvörun] ártal sem er ekki í heimild, sleppi: {out['title']}", file=sys.stderr)
+                continue
             new.append({
                 "id": cid, "url": c["url"], "source": c["source"],
                 "image": c.get("image", ""), "focus": focus_point(c["image"]) if c.get("image") else "", "title": out["title"].strip(), "text": out["text"].strip(),
