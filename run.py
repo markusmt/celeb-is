@@ -232,6 +232,13 @@ DAYS = ["mánudagur", "þriðjudagur", "miðvikudagur", "fimmtudagur", "föstuda
 MONTHS = ["janúar", "febrúar", "mars", "apríl", "maí", "júní", "júlí", "ágúst", "september", "október", "nóvember", "desember"]
 
 
+ON = ' class="on"'
+
+
+def grp(d, today):
+    return "0" if d == today else "1" if d == today - timedelta(days=1) else "2"
+
+
 def day_label(d, today):
     if d == today:
         return "Í dag"
@@ -318,9 +325,9 @@ def render(items):
         d = datetime.fromisoformat(i["date"]).date()
         if d != cur:
             cur = d
-            parts.append(f'<h3 class="day">{html.escape(day_label(d, today))}</h3>')
+            parts.append(f'<h3 class="day" data-g="{grp(d, today)}">{html.escape(day_label(d, today))}</h3>')
         parts.append(
-            f"""<article data-t="{html.escape(i['date'])}">
+            f"""<article data-t="{html.escape(i['date'])}" data-g="{grp(d, today)}">
 {img(i)}<h2><a href="/frett/{i['id']}/">{html.escape(i['title'])}</a></h2>
 <p>{html.escape(i['text'])}</p>
 <small>{html.escape(i['date'][:10])} · Heimild: {html.escape(i['source'])} · <a href="{html.escape(i['url'])}" rel="noopener nofollow" target="_blank">frumfrétt</a></small>
@@ -328,6 +335,13 @@ def render(items):
 </article>"""
         )
     cards = "\n".join(parts)
+    cnt = {"0": 0, "1": 0, "2": 0}
+    for i in items:
+        cnt[grp(datetime.fromisoformat(i["date"]).date(), today)] += 1
+    tabs = [("", "Allt", len(items)), ("0", "Í dag", cnt["0"]), ("1", "Í gær", cnt["1"]), ("2", "Eldri", cnt["2"])]
+    nav = '<nav class="filt"><span class="lbl">Fréttir:</span>' + "".join(
+        f'<button data-g="{g}"{ON if not g else ""}>{n} ({c})</button>' for g, n, c in tabs if c or not g
+    ) + "</nav>"
     newest = max((i["date"] for i in items), default="")
     page = f"""<!doctype html>
 <html lang="is"><head><meta charset="utf-8">
@@ -343,13 +357,18 @@ header{{border-bottom:2px solid #c00;margin-bottom:1.5rem}}
 h1{{font:bold 2rem monospace;margin:.5rem 0 0;color:#fff}} header p{{margin:.2rem 0 1rem;color:#888}}
 article{{margin:0 0 1.8rem}} h2{{font-size:1.25rem;margin:0 0 .3rem}}
 a{{color:#ff5a4d;text-decoration:none}} a:hover{{text-decoration:underline}}
-.day{{font:bold 1rem monospace;color:#ff5a4d;border-bottom:1px solid #333;padding-bottom:.2rem;margin:2rem 0 1rem;text-transform:uppercase;letter-spacing:.05em}}
-.seen{{text-align:center;color:#888;font:.85rem monospace;border-top:2px dashed #c00;padding-top:.6rem;margin:1.5rem 0}}
+.day{{font:bold 1.1rem monospace;color:#fff;background:#222;border-left:4px solid #c00;padding:.4rem .7rem;margin:2.2rem 0 1rem;text-transform:uppercase;letter-spacing:.05em}}
+.seen{{text-align:center;color:#fff;font:bold 1.05rem monospace;border-top:2px dashed #c00;border-bottom:2px dashed #c00;padding:.6rem 0;margin:1.5rem 0;letter-spacing:.04em}}
+.filt{{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin:0 0 1rem;position:sticky;top:0;background:#111;padding:.5rem 0;z-index:5}}
+.filt .lbl{{color:#888;font:.85rem monospace;margin-right:.2rem}}
+.filt button{{background:#1d1d1d;color:#ccc;border:1px solid #333;border-radius:99px;padding:.3rem .8rem;font:.85rem monospace;cursor:pointer}}
+.filt button.on{{background:#c00;color:#fff;border-color:#c00}}
 article.new h2::before{{content:"NÝTT ";color:#fff;background:#c00;font:.65rem monospace;padding:.1rem .35rem;border-radius:3px;vertical-align:middle;margin-right:.4rem}}
 .share{{background:none;border:1px solid #555;color:#ccc;border-radius:99px;padding:.2rem .8rem;font:.8rem monospace;cursor:pointer;margin:.4rem .4rem 0 0;display:inline-block}} .share:hover{{border-color:#ff5a4d;color:#ff5a4d}}
 article p{{margin:.2rem 0}} article img{{width:100%;max-height:360px;object-fit:cover;border-radius:4px;margin-bottom:.5rem}} small{{color:#777}} footer{{color:#666;font-size:.8rem;border-top:1px solid #333;padding:1rem 0}}
 </style></head><body>
 <header><h1>celeb.is</h1><p>Besta fréttaveita heims. Fréttirnar eins og þær eiga að vera sagðar.</p></header>
+{nav}
 <main>{cards}</main>
 <footer>Endursögn af fréttum heimsins. Hver frétt vísar í heimild sína. Uppfært {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M')} UTC.</footer>
 {SHARE_JS}
@@ -358,8 +377,12 @@ article p{{margin:.2rem 0}} article img{{width:100%;max-height:360px;object-fit:
 sessionStorage.setItem(k,prev||"");localStorage.setItem(k,n);
 if(!prev)return;var as=document.querySelectorAll("main article"),first=null,fresh=0;
 as.forEach(function(a){{if(a.dataset.t>prev){{a.classList.add("new");fresh++}}else if(!first)first=a}});
-if(fresh&&first){{var d=document.createElement("div");d.className="seen";d.textContent="↑ "+fresh+" nýjar fréttir síðan þú komst síðast · hér fyrir neðan hefur þú séð áður";
+if(fresh&&first){{var d=document.createElement("div");d.className="seen";d.textContent="Eldri fréttir hér fyrir neðan";
 var h=first.previousElementSibling;var at=(h&&h.className==="day")?h:first;at.parentNode.insertBefore(d,at);}}}})();
+(function(){{var bs=document.querySelectorAll(".filt button"),els=document.querySelectorAll("main article,main .day");
+bs.forEach(function(b){{b.onclick=function(){{var g=b.dataset.g;bs.forEach(function(x){{x.classList.toggle("on",x===b)}});
+els.forEach(function(e){{e.hidden=!!g&&e.dataset.g!==g}});var s=document.querySelector(".seen");if(s)s.hidden=!!g;}}}});
+}})();
 </script>
 </body></html>"""
     SITE.mkdir(exist_ok=True)
