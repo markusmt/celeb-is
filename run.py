@@ -148,15 +148,35 @@ def img(i):
     return f'<img src="{html.escape(i["image"])}" alt="" loading="lazy" referrerpolicy="no-referrer">\n'
 
 
+DAYS = ["mánudagur", "þriðjudagur", "miðvikudagur", "fimmtudagur", "föstudagur", "laugardagur", "sunnudagur"]
+MONTHS = ["janúar", "febrúar", "mars", "apríl", "maí", "júní", "júlí", "ágúst", "september", "október", "nóvember", "desember"]
+
+
+def day_label(d, today):
+    if d == today:
+        return "Í dag"
+    if d == today - timedelta(days=1):
+        return "Í gær"
+    return f"{DAYS[d.weekday()].capitalize()} {d.day}. {MONTHS[d.month - 1]}"
+
+
 def render(items):
-    cards = "\n".join(
-        f"""<article>
+    today = datetime.now(timezone.utc).date()
+    parts, cur = [], None
+    for i in sorted(items, key=lambda x: x["date"], reverse=True):
+        d = datetime.fromisoformat(i["date"]).date()
+        if d != cur:
+            cur = d
+            parts.append(f'<h3 class="day">{html.escape(day_label(d, today))}</h3>')
+        parts.append(
+            f"""<article data-t="{html.escape(i['date'])}">
 {img(i)}<h2><a href="{html.escape(i['url'])}" rel="noopener nofollow" target="_blank">{html.escape(i['title'])}</a></h2>
 <p>{html.escape(i['text'])}</p>
 <small>{html.escape(i['date'][:10])} · Heimild: {html.escape(i['source'])} · <a href="{html.escape(i['url'])}" rel="noopener nofollow" target="_blank">frumfrétt</a></small>
 </article>"""
-        for i in items
-    )
+        )
+    cards = "\n".join(parts)
+    newest = max((i["date"] for i in items), default="")
     page = f"""<!doctype html>
 <html lang="is"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -168,11 +188,22 @@ header{{border-bottom:2px solid #c00;margin-bottom:1.5rem}}
 h1{{font:bold 2rem monospace;margin:.5rem 0 0;color:#fff}} header p{{margin:.2rem 0 1rem;color:#888}}
 article{{margin:0 0 1.8rem}} h2{{font-size:1.25rem;margin:0 0 .3rem}}
 a{{color:#ff5a4d;text-decoration:none}} a:hover{{text-decoration:underline}}
+.day{{font:bold 1rem monospace;color:#ff5a4d;border-bottom:1px solid #333;padding-bottom:.2rem;margin:2rem 0 1rem;text-transform:uppercase;letter-spacing:.05em}}
+.seen{{text-align:center;color:#888;font:.85rem monospace;border-top:2px dashed #c00;padding-top:.6rem;margin:1.5rem 0}}
+article.new h2::before{{content:"NÝTT ";color:#fff;background:#c00;font:.65rem monospace;padding:.1rem .35rem;border-radius:3px;vertical-align:middle;margin-right:.4rem}}
 article p{{margin:.2rem 0}} article img{{width:100%;max-height:360px;object-fit:cover;border-radius:4px;margin-bottom:.5rem}} small{{color:#777}} footer{{color:#666;font-size:.8rem;border-top:1px solid #333;padding:1rem 0}}
 </style></head><body>
 <header><h1>celeb.is</h1><p>Furðufréttir heimsins, endursagðar á íslensku og af hreinskilni.</p></header>
 <main>{cards}</main>
 <footer>Endursögn af fréttum heimsins. Hver frétt vísar í heimild sína. Uppfært {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M')} UTC.</footer>
+<script>
+(function(){{var k="celeb_seen",n="{newest}",prev=sessionStorage.getItem(k)||localStorage.getItem(k);
+sessionStorage.setItem(k,prev||"");localStorage.setItem(k,n);
+if(!prev)return;var as=document.querySelectorAll("main article"),first=null,fresh=0;
+as.forEach(function(a){{if(a.dataset.t>prev){{a.classList.add("new");fresh++}}else if(!first)first=a}});
+if(fresh&&first){{var d=document.createElement("div");d.className="seen";d.textContent="↑ "+fresh+" nýjar fréttir síðan þú komst síðast · hér fyrir neðan hefur þú séð áður";
+var h=first.previousElementSibling;var at=(h&&h.className==="day")?h:first;at.parentNode.insertBefore(d,at);}}}})();
+</script>
 </body></html>"""
     SITE.mkdir(exist_ok=True)
     (SITE / "index.html").write_text(page, encoding="utf-8")
