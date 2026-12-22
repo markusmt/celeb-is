@@ -9,6 +9,7 @@ import re
 import shutil
 import sys
 import time
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -205,18 +206,31 @@ def day_label(d, today):
 
 BASE = "https://celeb.is"
 SHARE_JS = """<script>
-document.addEventListener("click",function(e){var b=e.target.closest("[data-share]");if(!b)return;e.preventDefault();
-var u=b.dataset.share,t=b.dataset.title;if(navigator.share){navigator.share({title:t,url:u}).catch(function(){})}
-else if(navigator.clipboard){navigator.clipboard.writeText(u);var o=b.textContent;b.textContent="Hlekkur afritaður ✓";setTimeout(function(){b.textContent=o},2000)}
-else{prompt("Afritaðu hlekkinn",u)}});
+document.querySelectorAll(".native").forEach(function(b){if(navigator.share)b.hidden=false});
+document.addEventListener("click",function(e){var b=e.target.closest("[data-share],[data-copy]");if(!b)return;e.preventDefault();
+if(b.dataset.share){navigator.share({title:b.dataset.title,url:b.dataset.share}).catch(function(){})}
+else{var u=b.dataset.copy,o=b.textContent,done=function(){b.textContent="Afritað ✓";setTimeout(function(){b.textContent=o},2000)};
+if(navigator.clipboard){navigator.clipboard.writeText(u).then(done)}else{prompt("Afritaðu hlekkinn",u)}}});
 </script>"""
 STYLE = """body{background:#111;color:#ddd;font:17px/1.55 Georgia,serif;max-width:720px;margin:0 auto;padding:1rem}
 header{border-bottom:2px solid #c00;margin-bottom:1.5rem}
 h1{font:bold 2rem monospace;margin:.5rem 0 0} h1 a{color:#fff}
 a{color:#ff5a4d;text-decoration:none} a:hover{text-decoration:underline}
 img.hero{width:100%;max-height:420px;object-fit:cover;border-radius:4px;margin-bottom:.5rem}
-small{color:#777} .share{background:none;border:1px solid #555;color:#ccc;border-radius:99px;padding:.2rem .8rem;font:.8rem monospace;cursor:pointer;margin-left:.6rem}
+small{color:#777} .share{background:none;border:1px solid #555;color:#ccc;border-radius:99px;padding:.2rem .8rem;font:.8rem monospace;cursor:pointer;margin:.4rem .4rem 0 0;display:inline-block}
 .share:hover{border-color:#ff5a4d;color:#ff5a4d} footer{color:#666;font-size:.8rem;border-top:1px solid #333;padding:1rem 0;margin-top:2rem}"""
+
+
+def share_html(i):
+    u = f"{BASE}/frett/{i['id']}/"
+    q = urllib.parse.quote(u, safe="")
+    t = html.escape(i["title"])
+    return (
+        f'<span class="shr"><button class="share native" data-share="{u}" data-title="{t}" hidden>Deila</button>'
+        f'<a class="share" href="https://www.facebook.com/sharer/sharer.php?u={q}" target="_blank" rel="noopener">Facebook</a>'
+        f'<a class="share" href="https://twitter.com/intent/tweet?url={q}&amp;text={urllib.parse.quote(i["title"])}" target="_blank" rel="noopener">X</a>'
+        f'<button class="share" data-copy="{u}">Afrita hlekk</button></span>'
+    )
 
 
 def render_post(i):
@@ -240,7 +254,7 @@ def render_post(i):
 <header><h1><a href="/">celeb.is</a></h1></header>
 <article>{hero}<h2>{t}</h2><p>{tx}</p>
 <small>{html.escape(i['date'][:10])} · Heimild: {html.escape(i['source'])} · <a href="{html.escape(i['url'])}" rel="noopener nofollow" target="_blank">frumfrétt</a></small>
-<p><button class="share" data-share="{url}" data-title="{t}">Deila</button></p></article>
+<p>{share_html(i)}</p></article>
 <p><a class="share" href="/">← Sjá allar fréttir á celeb.is</a></p>
 <footer>Endursögn af fréttum heimsins. Hver frétt vísar í heimild sína.</footer>
 {SHARE_JS}
@@ -270,7 +284,8 @@ def render(items):
             f"""<article data-t="{html.escape(i['date'])}">
 {img(i)}<h2><a href="/frett/{i['id']}/">{html.escape(i['title'])}</a></h2>
 <p>{html.escape(i['text'])}</p>
-<small>{html.escape(i['date'][:10])} · Heimild: {html.escape(i['source'])} · <a href="{html.escape(i['url'])}" rel="noopener nofollow" target="_blank">frumfrétt</a><button class="share" data-share="{BASE}/frett/{i['id']}/" data-title="{html.escape(i['title'])}">Deila</button></small>
+<small>{html.escape(i['date'][:10])} · Heimild: {html.escape(i['source'])} · <a href="{html.escape(i['url'])}" rel="noopener nofollow" target="_blank">frumfrétt</a></small>
+<div>{share_html(i)}</div>
 </article>"""
         )
     cards = "\n".join(parts)
@@ -291,7 +306,7 @@ a{{color:#ff5a4d;text-decoration:none}} a:hover{{text-decoration:underline}}
 .day{{font:bold 1rem monospace;color:#ff5a4d;border-bottom:1px solid #333;padding-bottom:.2rem;margin:2rem 0 1rem;text-transform:uppercase;letter-spacing:.05em}}
 .seen{{text-align:center;color:#888;font:.85rem monospace;border-top:2px dashed #c00;padding-top:.6rem;margin:1.5rem 0}}
 article.new h2::before{{content:"NÝTT ";color:#fff;background:#c00;font:.65rem monospace;padding:.1rem .35rem;border-radius:3px;vertical-align:middle;margin-right:.4rem}}
-.share{{background:none;border:1px solid #555;color:#ccc;border-radius:99px;padding:.2rem .8rem;font:.8rem monospace;cursor:pointer;margin-left:.6rem}} .share:hover{{border-color:#ff5a4d;color:#ff5a4d}}
+.share{{background:none;border:1px solid #555;color:#ccc;border-radius:99px;padding:.2rem .8rem;font:.8rem monospace;cursor:pointer;margin:.4rem .4rem 0 0;display:inline-block}} .share:hover{{border-color:#ff5a4d;color:#ff5a4d}}
 article p{{margin:.2rem 0}} article img{{width:100%;max-height:360px;object-fit:cover;border-radius:4px;margin-bottom:.5rem}} small{{color:#777}} footer{{color:#666;font-size:.8rem;border-top:1px solid #333;padding:1rem 0}}
 </style></head><body>
 <header><h1>celeb.is</h1><p>Besta fréttaveita heims. Fréttirnar eins og þær eiga að vera sagðar.</p></header>
