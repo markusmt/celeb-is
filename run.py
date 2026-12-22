@@ -71,7 +71,7 @@ Reglur:
 - Ekkert níð um einstaklinga, engin niðurlæging á þolendum, ekkert grafískt ofbeldi.
 - Ef fréttin er hvorki furðuleg, absúrd, fyndin né óvænt (t.d. hefðbundnar efnahagsfréttir eða venjuleg stefnumál): skilaðu {{"skip": true}}.
 - Íslenskar fréttir: skilaðu {{"skip": true}} nema fréttin sé létt, skemmtileg eða skrýtin (dýr, veður, menning, tækni, skemmtanalíf, mannlegt og meinlaust). Slepptu öllu um glæpi, lögreglu, dómsmál, slys, veikindi, nafngreindar einkapersónur. Stjórnmálamenn eru undantekning, sjá næstu reglu.
-- Stjórnmálamenn og opinberar persónur: ef frétt snýst um vitleysu, klúður, mismæli, furðuleg ummæli, þversagnir eða sjálfsmörk stjórnmálamanns í fjölmiðlum, MÁ gera grín að því af fullum krafti, en bara að opinberri hegðun og orðum sem koma fram í textanum. Aldrei að útliti, heilsu, fjölskyldu eða einkalífi, og engin skáldskapur. Venjuleg pólitísk frétt án klúðurs: skilaðu {{"skip": true}}.
+- Stjórnmálamenn og opinberar persónur: birtu AÐEINS ef fréttin snýst um raunverulegt klúður, mismæli, furðuleg eða þversagnakennd ummæli, vandræðalega uppákomu eða sjálfsmark stjórnmálamanns. Þá MÁ gera grín af fullum krafti, en bara að opinberri hegðun og orðum sem koma fram í textanum; aldrei að útliti, heilsu, fjölskyldu eða einkalífi, og ekkert skáldað. Allar aðrar pólitískar fréttir (stefna, tölur, verðbólga, fjárlög, fundir, yfirlýsingar, almennar fréttir um stjórnmál): skilaðu {{"skip": true}}.
 - Ef fréttin fjallar um dauðsfall, kynferðisofbeldi, börn í hættu eða alvarlegt ofbeldi: skilaðu {{"skip": true}}.
 - Titill: hámark 90 stafir. Texti: 4-6 setningar, í lengri og lifandi stíl.
 
@@ -173,7 +173,59 @@ def day_label(d, today):
     return f"{DAYS[d.weekday()].capitalize()} {d.day}. {MONTHS[d.month - 1]}"
 
 
+BASE = "https://celeb.is"
+SHARE_JS = """<script>
+document.addEventListener("click",function(e){var b=e.target.closest("[data-share]");if(!b)return;e.preventDefault();
+var u=b.dataset.share,t=b.dataset.title;if(navigator.share){navigator.share({title:t,url:u}).catch(function(){})}
+else if(navigator.clipboard){navigator.clipboard.writeText(u);var o=b.textContent;b.textContent="Hlekkur afritaður ✓";setTimeout(function(){b.textContent=o},2000)}
+else{prompt("Afritaðu hlekkinn",u)}});
+</script>"""
+STYLE = """body{background:#111;color:#ddd;font:17px/1.55 Georgia,serif;max-width:720px;margin:0 auto;padding:1rem}
+header{border-bottom:2px solid #c00;margin-bottom:1.5rem}
+h1{font:bold 2rem monospace;margin:.5rem 0 0} h1 a{color:#fff}
+a{color:#ff5a4d;text-decoration:none} a:hover{text-decoration:underline}
+img.hero{width:100%;max-height:420px;object-fit:cover;border-radius:4px;margin-bottom:.5rem}
+small{color:#777} .share{background:none;border:1px solid #555;color:#ccc;border-radius:99px;padding:.2rem .8rem;font:.8rem monospace;cursor:pointer;margin-left:.6rem}
+.share:hover{border-color:#ff5a4d;color:#ff5a4d} footer{color:#666;font-size:.8rem;border-top:1px solid #333;padding:1rem 0;margin-top:2rem}"""
+
+
+def render_post(i):
+    url = f"{BASE}/frett/{i['id']}/"
+    t, tx = html.escape(i["title"]), html.escape(i["text"])
+    og_img = f'<meta property="og:image" content="{html.escape(i["image"])}">' if i.get("image") else ""
+    hero = f'<img class="hero" src="{html.escape(i["image"])}" alt="" referrerpolicy="no-referrer">' if i.get("image") else ""
+    desc = html.escape(i["text"][:200])
+    page = f"""<!doctype html>
+<html lang="is"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{t} – celeb.is</title>
+<link rel="canonical" href="{url}">
+<meta name="description" content="{desc}">
+<meta property="og:type" content="article"><meta property="og:site_name" content="celeb.is">
+<meta property="og:title" content="{t}"><meta property="og:description" content="{desc}"><meta property="og:url" content="{url}">
+{og_img}
+<meta name="twitter:card" content="summary_large_image">
+<style>{STYLE}</style></head><body>
+<header><h1><a href="/">celeb.is</a></h1></header>
+<article>{hero}<h2>{t}</h2><p>{tx}</p>
+<small>{html.escape(i['date'][:10])} · Heimild: {html.escape(i['source'])} · <a href="{html.escape(i['url'])}" rel="noopener nofollow" target="_blank">frumfrétt</a></small>
+<p><button class="share" data-share="{url}" data-title="{t}">Deila</button></p></article>
+<p><a href="/">← Fleiri furðufréttir</a></p>
+<footer>Endursögn af fréttum heimsins. Hver frétt vísar í heimild sína.</footer>
+{SHARE_JS}
+</body></html>"""
+    d = SITE / "frett" / i["id"]
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "index.html").write_text(page, encoding="utf-8")
+
+
 def render(items):
+    for i in items:
+        render_post(i)
+    urls = "".join(f"<url><loc>{BASE}/</loc></url>" + "".join(f"<url><loc>{BASE}/frett/{i['id']}/</loc><lastmod>{i['date'][:10]}</lastmod></url>" for i in items) for _ in [0])
+    SITE.mkdir(exist_ok=True)
+    (SITE / "sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>')
+    (SITE / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {BASE}/sitemap.xml\n")
     today = datetime.now(timezone.utc).date()
     parts, cur = [], None
     for i in sorted(items, key=lambda x: x["date"], reverse=True):
@@ -183,9 +235,9 @@ def render(items):
             parts.append(f'<h3 class="day">{html.escape(day_label(d, today))}</h3>')
         parts.append(
             f"""<article data-t="{html.escape(i['date'])}">
-{img(i)}<h2><a href="{html.escape(i['url'])}" rel="noopener nofollow" target="_blank">{html.escape(i['title'])}</a></h2>
+{img(i)}<h2><a href="/frett/{i['id']}/">{html.escape(i['title'])}</a></h2>
 <p>{html.escape(i['text'])}</p>
-<small>{html.escape(i['date'][:10])} · Heimild: {html.escape(i['source'])} · <a href="{html.escape(i['url'])}" rel="noopener nofollow" target="_blank">frumfrétt</a></small>
+<small>{html.escape(i['date'][:10])} · Heimild: {html.escape(i['source'])} · <a href="{html.escape(i['url'])}" rel="noopener nofollow" target="_blank">frumfrétt</a><button class="share" data-share="{BASE}/frett/{i['id']}/" data-title="{html.escape(i['title'])}">Deila</button></small>
 </article>"""
         )
     cards = "\n".join(parts)
@@ -194,6 +246,8 @@ def render(items):
 <html lang="is"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>celeb.is – furðufréttir</title>
+<link rel="canonical" href="{BASE}/">
+<meta property="og:title" content="celeb.is – furðufréttir"><meta property="og:description" content="Furðufréttir heimsins, endursagðar á íslensku og af hreinskilni."><meta property="og:url" content="{BASE}/">
 <meta name="description" content="Furðulegustu fréttir heims, endursagðar með þurrum húmor.">
 <style>
 body{{background:#111;color:#ddd;font:17px/1.55 Georgia,serif;max-width:720px;margin:0 auto;padding:1rem}}
@@ -204,11 +258,13 @@ a{{color:#ff5a4d;text-decoration:none}} a:hover{{text-decoration:underline}}
 .day{{font:bold 1rem monospace;color:#ff5a4d;border-bottom:1px solid #333;padding-bottom:.2rem;margin:2rem 0 1rem;text-transform:uppercase;letter-spacing:.05em}}
 .seen{{text-align:center;color:#888;font:.85rem monospace;border-top:2px dashed #c00;padding-top:.6rem;margin:1.5rem 0}}
 article.new h2::before{{content:"NÝTT ";color:#fff;background:#c00;font:.65rem monospace;padding:.1rem .35rem;border-radius:3px;vertical-align:middle;margin-right:.4rem}}
+.share{{background:none;border:1px solid #555;color:#ccc;border-radius:99px;padding:.2rem .8rem;font:.8rem monospace;cursor:pointer;margin-left:.6rem}} .share:hover{{border-color:#ff5a4d;color:#ff5a4d}}
 article p{{margin:.2rem 0}} article img{{width:100%;max-height:360px;object-fit:cover;border-radius:4px;margin-bottom:.5rem}} small{{color:#777}} footer{{color:#666;font-size:.8rem;border-top:1px solid #333;padding:1rem 0}}
 </style></head><body>
 <header><h1>celeb.is</h1><p>Furðufréttir heimsins, endursagðar á íslensku og af hreinskilni.</p></header>
 <main>{cards}</main>
 <footer>Endursögn af fréttum heimsins. Hver frétt vísar í heimild sína. Uppfært {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M')} UTC.</footer>
+{SHARE_JS}
 <script>
 (function(){{var k="celeb_seen",n="{newest}",prev=sessionStorage.getItem(k)||localStorage.getItem(k);
 sessionStorage.setItem(k,prev||"");localStorage.setItem(k,n);
