@@ -52,11 +52,14 @@ BLOCKED = re.compile(
     re.I,
 )
 
+AVOID_RULE = "- Forðastu þessi ofnotuðu orð og frasa algjörlega, finndu ferskt orðalag og breyttu byggingu setninga og upphafi/endi textans: {avoid}. Ekki enda á sömu tegund af lokasetningu og aðrar fréttir (t.d. „við getum öll...“, „við bíðum spennt“, „kannski endum við...“)."
+
 PROOF = """Þú ert prófarkalesari og málfarsráðunautur á íslenskum vef. Hér er stutt frétt með kaldhæðnum tón. Farðu yfir hana:
 - Lagaðu málfar, beygingar og orðalag svo textinn sé eðlilegur og góð íslenska.
 - Hver setning þarf að meika fullkomlega sens og hafa skýra merkingu. Skrifaðu óskýrar, þvingaðar eða þýðingarlegar setningar upp á nýtt, eða fjarlægðu þær.
 - Haltu kaldhæðninni þurri og snjallri, en sleppa orðaleikjum sem ganga ekki upp á íslensku.
 - Bættu engum nýjum staðreyndum við og breyttu ekki staðreyndum. Fjarlægðu öll ártöl sem standa ekki í upprunalega textanum (frumtexti: {orig}).
+{avoid_rule}
 - 4-6 setningar. Ef ekki er hægt að gera textann skýran og góðan: skilaðu {{"ok": false}}.
 
 Skilaðu JSON: {{"title": "...", "text": "...", "ok": true}}
@@ -77,6 +80,7 @@ Reglur:
 - Íslenskar fréttir: skilaðu {{"skip": true}} nema fréttin sé létt, skemmtileg eða skrýtin (dýr, veður, menning, tækni, skemmtanalíf, mannlegt og meinlaust). Slepptu öllu um glæpi, lögreglu, dómsmál, slys, veikindi, nafngreindar einkapersónur. Stjórnmálamenn eru undantekning, sjá næstu reglu.
 - Stjórnmálamenn og opinberar persónur: birtu AÐEINS ef fréttin snýst um raunverulegt klúður, mismæli, furðuleg eða þversagnakennd ummæli, vandræðalega uppákomu eða sjálfsmark stjórnmálamanns. Þá MÁ gera grín af fullum krafti, en bara að opinberri hegðun og orðum sem koma fram í textanum; aldrei að útliti, heilsu, fjölskyldu eða einkalífi, og ekkert skáldað. Allar aðrar pólitískar fréttir (stefna, tölur, verðbólga, fjárlög, fundir, yfirlýsingar, almennar fréttir um stjórnmál): skilaðu {{"skip": true}}.
 - Ef fréttin fjallar um dauðsfall, kynferðisofbeldi, börn í hættu eða alvarlegt ofbeldi: skilaðu {{"skip": true}}.
+{avoid_rule}
 - Titill: hámark 90 stafir. Texti: 4-6 setningar, í lengri og lifandi stíl.
 
 Skilaðu JSON: {{"title": "...", "text": "...", "skip": false}}
@@ -179,6 +183,38 @@ def focus_point(url: str) -> str:
     except Exception as e:
         print(f"[viðvörun] myndgreining: {str(e)[:80]}", file=sys.stderr)
         return ""
+
+
+WORD = re.compile(r"[\wáéíóúýþæöðÁÉÍÓÚÝÞÆÖÐ]+")
+BASE_AVOID = ["við getum öll andað léttar", "svo sannarlega", "greinilega", "augljóslega", "ákveðið að", "loksins", "sannarlega", "vissulega", "heillandi", "bíðum spennt"]
+
+
+COMMON = {"í stað þess að", "til þess að", "fyrir þá sem", "það er ekki", "þrátt fyrir að", "ekki síst vegna"}
+
+
+def overused(items, n_recent=60):
+    # frasar sem koma fyrir í mörgum nýlegum fréttum
+    recent = sorted(items, key=lambda x: x["date"], reverse=True)[:n_recent]
+    words, grams = {}, {}
+    for i in recent:
+        t = [w.lower() for w in WORD.findall(i["text"])]
+        for w in {w for w in t if len(w) >= 9}:
+            words[w] = words.get(w, 0) + 1
+        for n in (3, 4):
+            for g in {" ".join(t[k:k + n]) for k in range(len(t) - n + 1)}:
+                if g not in COMMON:
+                    grams[g] = grams.get(g, 0) + 1
+    found = [w for w, c in words.items() if c >= 12] + [g for g, c in grams.items() if c >= 5]
+    found.sort(key=lambda s: -len(s))
+    kept = []
+    for f in found:
+        if not any(f in k for k in kept):
+            kept.append(f)
+    return list(dict.fromkeys(BASE_AVOID + kept))[:40]
+
+
+def avoid_rule(avoid):
+    return AVOID_RULE.format(avoid=", ".join(f"„{a}“" for a in avoid))
 
 
 def item_id(url: str) -> str:
@@ -335,6 +371,7 @@ def main():
     items = json.loads(DATA.read_text()) if DATA.exists() else []
     seen = set(json.loads(SEEN.read_text())) if SEEN.exists() else set()
     seen |= {i["id"] for i in items}
+    avoid = overused(items)
     new, tries = [], 0
     if not API_KEY:
         print("GEMINI_API_KEY vantar, sleppi þýðingu.", file=sys.stderr)
@@ -348,7 +385,7 @@ def main():
             seen.add(cid)
             tries += 1
             try:
-                out = gemini(PROMPT.format(today=datetime.now(timezone.utc).strftime("%Y-%m-%d"), title=c["orig_title"], summary=c["summary"] or "(enginn)"))
+                out = gemini(PROMPT.format(avoid_rule=avoid_rule(avoid), today=datetime.now(timezone.utc).strftime("%Y-%m-%d"), title=c["orig_title"], summary=c["summary"] or "(enginn)"))
             except Exception as e:
                 print(f"[viðvörun] gemini: {e}", file=sys.stderr)
                 time.sleep(5)
@@ -356,7 +393,7 @@ def main():
             if out.get("skip") or not out.get("title") or not out.get("text"):
                 continue
             try:
-                fixed = gemini(PROOF.format(title=out["title"], text=out["text"], orig=(c["orig_title"] + " " + c["summary"])[:600]))
+                fixed = gemini(PROOF.format(avoid_rule=avoid_rule(avoid), title=out["title"], text=out["text"], orig=(c["orig_title"] + " " + c["summary"])[:600]))
             except Exception as e:
                 print(f"[viðvörun] yfirlestur: {e}", file=sys.stderr)
                 fixed = None
