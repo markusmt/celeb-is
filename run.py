@@ -217,6 +217,26 @@ def avoid_rule(avoid):
     return AVOID_RULE.format(avoid=", ".join(f"„{a}“" for a in avoid))
 
 
+def is_small(u: str) -> bool:
+    return "width=140" in u or "rs:fill:300" in u
+
+
+def full_image(page_url: str, current: str) -> str:
+    # RSS gefur oft smámynd; Guardian birtir fulla stærð í JSON-LD á fréttasíðunni
+    if "width=140" not in current:
+        return current
+    try:
+        req = urllib.request.Request(page_url, headers={"User-Agent": "Mozilla/5.0 Chrome/120"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            h = r.read(700000).decode("utf8", "ignore")
+        m = re.search(r'"image":\s*\[([^\]]*)\]', h)
+        urls = [u for u in re.findall(r'"(https[^"]+)"', m.group(1)) if "overlay" not in u and "height=" not in u] if m else []
+        return urls[-1].replace("\\u0026", "&") if urls else current
+    except Exception as e:
+        print(f"[viðvörun] stór mynd: {str(e)[:60]}", file=sys.stderr)
+        return current
+
+
 def item_id(url: str) -> str:
     return hashlib.sha1(url.encode()).hexdigest()[:12]
 
@@ -225,7 +245,8 @@ def img(i):
     if not i.get("image"):
         return ""
     pos = html.escape(i.get("focus") or DEFAULT_FOCUS)
-    return f'<img src="{html.escape(i["image"])}" alt="" loading="lazy" referrerpolicy="no-referrer" style="object-position:{pos}">\n'
+    cls = ' class="small"' if is_small(i["image"]) else ""
+    return f'<img{cls} src="{html.escape(i["image"])}" alt="" loading="lazy" referrerpolicy="no-referrer" style="object-position:{pos}">\n'
 
 
 DAYS = ["mánudagur", "þriðjudagur", "miðvikudagur", "fimmtudagur", "föstudagur", "laugardagur", "sunnudagur"]
@@ -281,7 +302,7 @@ def render_post(i):
     t, tx = html.escape(i["title"]), html.escape(i["text"])
     og_img = f'<meta property="og:image" content="{html.escape(i.get("image") or BASE + "/og.png")}">'
 
-    hero = f'<img class="hero" src="{html.escape(i["image"])}" alt="" referrerpolicy="no-referrer" style="object-position:{html.escape(i.get("focus") or DEFAULT_FOCUS)}">' if i.get("image") else ""
+    hero = f'<img class="hero{" small" if is_small(i["image"]) else ""}" src="{html.escape(i["image"])}" alt="" referrerpolicy="no-referrer" style="object-position:{html.escape(i.get("focus") or DEFAULT_FOCUS)}">' if i.get("image") else ""
     desc = html.escape(i["text"][:200])
     page = f"""<!doctype html>
 <html lang="is"><head><meta charset="utf-8">
@@ -365,6 +386,7 @@ a{{color:#ff5a4d;text-decoration:none}} a:hover{{text-decoration:underline}}
 .filt button.on{{background:#c00;color:#fff;border-color:#c00}}
 article.new h2::before{{content:"NÝTT ";color:#fff;background:#c00;font:.65rem monospace;padding:.1rem .35rem;border-radius:3px;vertical-align:middle;margin-right:.4rem}}
 .share{{background:none;border:1px solid #555;color:#ccc;border-radius:99px;padding:.2rem .8rem;font:.8rem monospace;cursor:pointer;margin:.4rem .4rem 0 0;display:inline-block}} .share:hover{{border-color:#ff5a4d;color:#ff5a4d}}
+article img.small{{width:300px;max-width:100%;height:auto;max-height:none}}
 article p{{margin:.2rem 0}} article img{{width:100%;max-height:360px;object-fit:cover;border-radius:4px;margin-bottom:.5rem}} small{{color:#777}} footer{{color:#666;font-size:.8rem;border-top:1px solid #333;padding:1rem 0}}
 </style></head><body>
 <header><h1>celeb.is</h1><p>Besta fréttaveita heims. Fréttirnar eins og þær eiga að vera sagðar.</p></header>
@@ -431,10 +453,13 @@ def main():
                 continue
             new.append({
                 "id": cid, "url": c["url"], "source": c["source"],
-                "image": c.get("image", ""), "focus": focus_point(c["image"]) if c.get("image") else "", "title": out["title"].strip(), "text": out["text"].strip(),
+                "image": full_image(c["url"], c.get("image", "")), "focus": "", "title": out["title"].strip(), "text": out["text"].strip(),
                 "date": datetime.now(timezone.utc).isoformat(),
             })
             time.sleep(4)  # halda sig innan gjaldfrjálsra takmarkana
+    for i in [x for x in items if x.get("image") and "width=140" in x["image"]][:20]:
+        i["image"] = full_image(i["url"], i["image"])
+        i["focus"] = ""
     if API_KEY:
         todo = [i for i in items if i.get("image") and not i.get("focus")][:20]
         fails = 0
