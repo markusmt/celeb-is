@@ -249,10 +249,10 @@ def render(items):
     page = f"""<!doctype html>
 <html lang="is"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>celeb.is – áhugaverðar fréttir úr heiminum</title>
+<title>celeb.is – besta fréttaveita heims</title>
 <link rel="canonical" href="{BASE}/">
-<meta property="og:type" content="website"><meta property="og:site_name" content="celeb.is"><meta property="og:title" content="celeb.is – áhugaverðar fréttir úr heiminum"><meta property="og:description" content="Áhugaverðar fréttir úr heiminum, endursagðar af hreinskilni og þurrum húmor."><meta property="og:url" content="{BASE}/"><meta property="og:image" content="{BASE}/og.png"><meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="Áhugaverðar fréttir úr heiminum, endursagðar af hreinskilni og þurrum húmor.">
+<meta property="og:type" content="website"><meta property="og:site_name" content="celeb.is"><meta property="og:title" content="celeb.is – besta fréttaveita heims"><meta property="og:description" content="Besta fréttaveita heims. Fréttirnar eins og þær eiga að vera sagðar."><meta property="og:url" content="{BASE}/"><meta property="og:image" content="{BASE}/og.png"><meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Besta fréttaveita heims. Fréttirnar eins og þær eiga að vera sagðar.">
 <style>
 body{{background:#111;color:#ddd;font:17px/1.55 Georgia,serif;max-width:720px;margin:0 auto;padding:1rem}}
 header{{border-bottom:2px solid #c00;margin-bottom:1.5rem}}
@@ -265,7 +265,7 @@ article.new h2::before{{content:"NÝTT ";color:#fff;background:#c00;font:.65rem 
 .share{{background:none;border:1px solid #555;color:#ccc;border-radius:99px;padding:.2rem .8rem;font:.8rem monospace;cursor:pointer;margin-left:.6rem}} .share:hover{{border-color:#ff5a4d;color:#ff5a4d}}
 article p{{margin:.2rem 0}} article img{{width:100%;max-height:360px;object-fit:cover;border-radius:4px;margin-bottom:.5rem}} small{{color:#777}} footer{{color:#666;font-size:.8rem;border-top:1px solid #333;padding:1rem 0}}
 </style></head><body>
-<header><h1>celeb.is</h1><p>Áhugaverðar fréttir úr heiminum, endursagðar af hreinskilni og þurrum húmor.</p></header>
+<header><h1>celeb.is</h1><p>Besta fréttaveita heims. Fréttirnar eins og þær eiga að vera sagðar.</p></header>
 <main>{cards}</main>
 <footer>Endursögn af fréttum heimsins. Hver frétt vísar í heimild sína. Uppfært {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M')} UTC.</footer>
 {SHARE_JS}
