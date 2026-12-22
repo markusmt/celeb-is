@@ -193,7 +193,7 @@ small{color:#777} .share{background:none;border:1px solid #555;color:#ccc;border
 def render_post(i):
     url = f"{BASE}/frett/{i['id']}/"
     t, tx = html.escape(i["title"]), html.escape(i["text"])
-    og_img = f'<meta property="og:image" content="{html.escape(i["image"] or BASE + "/og.png")}">'
+    og_img = f'<meta property="og:image" content="{html.escape(i.get("image") or BASE + "/og.png")}">'
 
     hero = f'<img class="hero" src="{html.escape(i["image"])}" alt="" referrerpolicy="no-referrer">' if i.get("image") else ""
     desc = html.escape(i["text"][:200])
