@@ -5,6 +5,7 @@ import html
 import json
 import os
 import re
+import shutil
 import sys
 import time
 import urllib.request
@@ -192,7 +193,8 @@ small{color:#777} .share{background:none;border:1px solid #555;color:#ccc;border
 def render_post(i):
     url = f"{BASE}/frett/{i['id']}/"
     t, tx = html.escape(i["title"]), html.escape(i["text"])
-    og_img = f'<meta property="og:image" content="{html.escape(i["image"])}">' if i.get("image") else ""
+    og_img = f'<meta property="og:image" content="{html.escape(i["image"] or BASE + "/og.png")}">'
+
     hero = f'<img class="hero" src="{html.escape(i["image"])}" alt="" referrerpolicy="no-referrer">' if i.get("image") else ""
     desc = html.escape(i["text"][:200])
     page = f"""<!doctype html>
@@ -210,7 +212,7 @@ def render_post(i):
 <article>{hero}<h2>{t}</h2><p>{tx}</p>
 <small>{html.escape(i['date'][:10])} · Heimild: {html.escape(i['source'])} · <a href="{html.escape(i['url'])}" rel="noopener nofollow" target="_blank">frumfrétt</a></small>
 <p><button class="share" data-share="{url}" data-title="{t}">Deila</button></p></article>
-<p><a href="/">← Fleiri furðufréttir</a></p>
+<p><a class="share" href="/">← Sjá allar fréttir á celeb.is</a></p>
 <footer>Endursögn af fréttum heimsins. Hver frétt vísar í heimild sína.</footer>
 {SHARE_JS}
 </body></html>"""
@@ -220,6 +222,8 @@ def render_post(i):
 
 
 def render(items):
+    SITE.mkdir(exist_ok=True)
+    shutil.copy(ROOT / "static" / "og.png", SITE / "og.png")
     for i in items:
         render_post(i)
     urls = "".join(f"<url><loc>{BASE}/</loc></url>" + "".join(f"<url><loc>{BASE}/frett/{i['id']}/</loc><lastmod>{i['date'][:10]}</lastmod></url>" for i in items) for _ in [0])
@@ -247,8 +251,8 @@ def render(items):
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>celeb.is – furðufréttir</title>
 <link rel="canonical" href="{BASE}/">
-<meta property="og:title" content="celeb.is – furðufréttir"><meta property="og:description" content="Furðufréttir heimsins, endursagðar á íslensku og af hreinskilni."><meta property="og:url" content="{BASE}/">
-<meta name="description" content="Furðulegustu fréttir heims, endursagðar með þurrum húmor.">
+<meta property="og:type" content="website"><meta property="og:site_name" content="celeb.is"><meta property="og:title" content="celeb.is – furðufréttir heimsins á íslensku"><meta property="og:description" content="Furðulegustu fréttir heims og Íslands, endursagðar á íslensku af hreinskilni og þurrum húmor."><meta property="og:url" content="{BASE}/"><meta property="og:image" content="{BASE}/og.png"><meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Furðulegustu fréttir heims og Íslands, endursagðar á íslensku af hreinskilni og þurrum húmor.">
 <style>
 body{{background:#111;color:#ddd;font:17px/1.55 Georgia,serif;max-width:720px;margin:0 auto;padding:1rem}}
 header{{border-bottom:2px solid #c00;margin-bottom:1.5rem}}
