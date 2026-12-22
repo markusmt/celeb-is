@@ -242,6 +242,7 @@ def render_post(i):
     desc = html.escape(i["text"][:200])
     page = f"""<!doctype html>
 <html lang="is"><head><meta charset="utf-8">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" href="/favicon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{t} – celeb.is</title>
 <link rel="canonical" href="{url}">
@@ -267,6 +268,8 @@ def render_post(i):
 def render(items):
     SITE.mkdir(exist_ok=True)
     shutil.copy(ROOT / "static" / "og.png", SITE / "og.png")
+    for f in ("favicon.ico", "favicon.png", "apple-touch-icon.png"):
+        shutil.copy(ROOT / "static" / f, SITE / f)
     for i in items:
         render_post(i)
     urls = "".join(f"<url><loc>{BASE}/</loc></url>" + "".join(f"<url><loc>{BASE}/frett/{i['id']}/</loc><lastmod>{i['date'][:10]}</lastmod></url>" for i in items) for _ in [0])
@@ -292,6 +295,7 @@ def render(items):
     newest = max((i["date"] for i in items), default="")
     page = f"""<!doctype html>
 <html lang="is"><head><meta charset="utf-8">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" href="/favicon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>celeb.is – besta fréttaveita heims</title>
 <link rel="canonical" href="{BASE}/">
