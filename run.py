@@ -49,6 +49,19 @@ BLOCKED = re.compile(
     re.I,
 )
 
+PROOF = """Þú ert prófarkalesari og málfarsráðunautur á íslenskum vef. Hér er stutt frétt með kaldhæðnum tón. Farðu yfir hana:
+- Lagaðu málfar, beygingar og orðalag svo textinn sé eðlilegur og góð íslenska.
+- Hver setning þarf að meika fullkomlega sens og hafa skýra merkingu. Skrifaðu óskýrar, þvingaðar eða þýðingarlegar setningar upp á nýtt, eða fjarlægðu þær.
+- Haltu kaldhæðninni þurri og snjallri, en sleppa orðaleikjum sem ganga ekki upp á íslensku.
+- Bættu engum nýjum staðreyndum við og breyttu ekki staðreyndum.
+- 4-6 setningar. Ef ekki er hægt að gera textann skýran og góðan: skilaðu {{"ok": false}}.
+
+Skilaðu JSON: {{"title": "...", "text": "...", "ok": true}}
+
+Titill: {title}
+Texti: {text}
+"""
+
 PROMPT = """Þú ert ritstjóri á íslenskri vefsíðu sem birtir furðufréttir í þurrum, kaldhæðnum og svörtum húmor, í anda Tyler Durden.
 Endursegðu fréttina hér að neðan á íslensku.
 
@@ -234,6 +247,16 @@ def main():
                 continue
             if out.get("skip") or not out.get("title") or not out.get("text"):
                 continue
+            try:
+                fixed = gemini(PROOF.format(title=out["title"], text=out["text"]))
+            except Exception as e:
+                print(f"[viðvörun] yfirlestur: {e}", file=sys.stderr)
+                fixed = None
+            if isinstance(fixed, dict):
+                if not fixed.get("ok", True):
+                    continue
+                if fixed.get("title") and fixed.get("text"):
+                    out = fixed
             new.append({
                 "id": cid, "url": c["url"], "source": c["source"],
                 "image": c.get("image", ""), "title": out["title"].strip(), "text": out["text"].strip(),
