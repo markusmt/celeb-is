@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Sækir furðufréttir úr RSS, endursegir á íslensku með Gemini og býr til static vef í site/."""
+import base64
 import hashlib
 import html
 import json
@@ -132,9 +133,12 @@ def fetch_candidates():
                 yield q.pop(0)
 
 
-def gemini(prompt: str):
+def gemini(prompt: str, image: tuple = None):
+    parts = [{"text": prompt}]
+    if image:
+        parts.append({"inline_data": {"mime_type": image[0], "data": image[1]}})
     body = json.dumps({
-        "contents": [{"parts": [{"text": prompt}]}],
+        "contents": [{"parts": parts}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8},
     }).encode()
     last = None
@@ -152,6 +156,29 @@ def gemini(prompt: str):
     raise last
 
 
+FOCUS_PROMPT = """Myndin fylgir frétt. Finndu hvað á helst að vera sýnilegt ef myndin er skorin í breiða, lága ræmu:
+andlit fólks (ef einhver sjást, miðjan á öllum andlitunum), annars aðalviðfangsefnið.
+Skilaðu JSON: {"x": 0-100, "y": 0-100} þar sem x er lárétt miðja (0 vinstri, 100 hægri) og y lóðrétt miðja (0 efst, 100 neðst) á þessu svæði."""
+DEFAULT_FOCUS = "50% 25%"
+
+
+def focus_point(url: str) -> str:
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 celeb.is"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            mime = r.headers.get_content_type()
+            data = r.read(4_000_000)
+        if mime not in ("image/jpeg", "image/png", "image/webp"):
+            return DEFAULT_FOCUS
+        out = gemini(FOCUS_PROMPT, (mime, base64.b64encode(data).decode()))
+        x = max(0, min(100, int(float(out["x"]))))
+        y = max(0, min(100, int(float(out["y"]))))
+        return f"{x}% {y}%"
+    except Exception as e:
+        print(f"[viðvörun] myndgreining: {str(e)[:80]}", file=sys.stderr)
+        return DEFAULT_FOCUS
+
+
 def item_id(url: str) -> str:
     return hashlib.sha1(url.encode()).hexdigest()[:12]
 
@@ -159,7 +186,8 @@ def item_id(url: str) -> str:
 def img(i):
     if not i.get("image"):
         return ""
-    return f'<img src="{html.escape(i["image"])}" alt="" loading="lazy" referrerpolicy="no-referrer">\n'
+    pos = html.escape(i.get("focus") or DEFAULT_FOCUS)
+    return f'<img src="{html.escape(i["image"])}" alt="" loading="lazy" referrerpolicy="no-referrer" style="object-position:{pos}">\n'
 
 
 DAYS = ["mánudagur", "þriðjudagur", "miðvikudagur", "fimmtudagur", "föstudagur", "laugardagur", "sunnudagur"]
@@ -195,7 +223,7 @@ def render_post(i):
     t, tx = html.escape(i["title"]), html.escape(i["text"])
     og_img = f'<meta property="og:image" content="{html.escape(i.get("image") or BASE + "/og.png")}">'
 
-    hero = f'<img class="hero" src="{html.escape(i["image"])}" alt="" referrerpolicy="no-referrer">' if i.get("image") else ""
+    hero = f'<img class="hero" src="{html.escape(i["image"])}" alt="" referrerpolicy="no-referrer" style="object-position:{html.escape(i.get("focus") or DEFAULT_FOCUS)}">' if i.get("image") else ""
     desc = html.escape(i["text"][:200])
     page = f"""<!doctype html>
 <html lang="is"><head><meta charset="utf-8">
@@ -319,10 +347,15 @@ def main():
                     out = fixed
             new.append({
                 "id": cid, "url": c["url"], "source": c["source"],
-                "image": c.get("image", ""), "title": out["title"].strip(), "text": out["text"].strip(),
+                "image": c.get("image", ""), "focus": focus_point(c["image"]) if c.get("image") else "", "title": out["title"].strip(), "text": out["text"].strip(),
                 "date": datetime.now(timezone.utc).isoformat(),
             })
             time.sleep(4)  # halda sig innan gjaldfrjálsra takmarkana
+    if API_KEY:
+        todo = [i for i in items if i.get("image") and not i.get("focus")][:25]
+        for i in todo:
+            i["focus"] = focus_point(i["image"])
+            time.sleep(2)
     cutoff = datetime.now(timezone.utc) - timedelta(days=RETENTION_DAYS)
     items = [i for i in new + items if datetime.fromisoformat(i["date"]) >= cutoff]
     SEEN.write_text(json.dumps(sorted(seen)[-3000:]))
