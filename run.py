@@ -325,6 +325,7 @@ def render_post(i):
 <p><a class="share" href="/">← Sjá allar fréttir á celeb.is</a></p>
 <footer>Endursögn af fréttum heimsins. Hver frétt vísar í heimild sína.</footer>
 {SHARE_JS}
+<script data-goatcounter="https://celeb.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body></html>"""
     d = SITE / "frett" / i["id"]
     d.mkdir(parents=True, exist_ok=True)
@@ -408,6 +409,7 @@ bs.forEach(function(b){{b.onclick=function(){{var g=b.dataset.g;bs.forEach(funct
 els.forEach(function(e){{e.hidden=!!g&&e.dataset.g!==g}});var s=document.querySelector(".seen");if(s)s.hidden=!!g;}}}});
 }})();
 </script>
+<script data-goatcounter="https://celeb.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body></html>"""
     SITE.mkdir(exist_ok=True)
     (SITE / "index.html").write_text(page, encoding="utf-8")
